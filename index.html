@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Retro Ball</title>
+<style>
+    body {
+        margin: 0;
+        background: #0b0f1a;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        font-family: monospace;
+        color: white;
+    }
+
+    canvas {
+        background: #1a2238;
+        border: 3px solid #3cffd0;
+        image-rendering: pixelated;
+    }
+
+    #hud {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        font-size: 14px;
+    }
+</style>
+</head>
+<body>
+
+<div id="hud">RETRO BALL ⚽ | Move: WASD / Arrows | Space: Shoot/Pass</div>
+<canvas id="game" width="800" height="500"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const keys = {};
+
+document.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
+document.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+// Players
+const player = { x: 100, y: 250, vx: 0, vy: 0, color: "cyan", score: 0 };
+const ai = { x: 700, y: 250, vx: 0, vy: 0, color: "red", score: 0 };
+
+// Ball
+const ball = { x: 400, y: 250, vx: 0, vy: 0, size: 8, owner: null };
+
+let shootCharge = 0;
+
+function drawField() {
+    ctx.fillStyle = "#1a2238";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // center line
+    ctx.strokeStyle = "#3cffd0";
+    ctx.beginPath();
+    ctx.moveTo(400, 0);
+    ctx.lineTo(400, 500);
+    ctx.stroke();
+
+    // goals
+    ctx.fillStyle = "#3cffd0";
+    ctx.fillRect(0, 200, 10, 100);
+    ctx.fillRect(790, 200, 10, 100);
+}
+
+function drawCircle(obj, color, r = 10) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(obj.x, obj.y, r, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function movePlayer(p) {
+    let speed = 2.5;
+
+    if (keys["w"] || keys["arrowup"]) p.y -= speed;
+    if (keys["s"] || keys["arrowdown"]) p.y += speed;
+    if (keys["a"] || keys["arrowleft"]) p.x -= speed;
+    if (keys["d"] || keys["arrowright"]) p.x += speed;
+
+    p.x = Math.max(10, Math.min(790, p.x));
+    p.y = Math.max(10, Math.min(490, p.y));
+}
+
+function moveAI() {
+    let speed = 2.1;
+
+    if (ball.y < ai.y) ai.y -= speed;
+    if (ball.y > ai.y) ai.y += speed;
+
+    if (ball.x < ai.x) ai.x -= speed;
+    if (ball.x > ai.x) ai.x += speed;
+
+    ai.x = Math.max(10, Math.min(790, ai.x));
+    ai.y = Math.max(10, Math.min(490, ai.y));
+}
+
+function ballPhysics() {
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+
+    ball.vx *= 0.98;
+    ball.vy *= 0.98;
+
+    // walls
+    if (ball.y < 0 || ball.y > 500) ball.vy *= -1;
+
+    // goals
+    if (ball.x < 0 && ball.y > 200 && ball.y < 300) {
+        player.score++;
+        resetBall();
+    }
+
+    if (ball.x > 800 && ball.y > 200 && ball.y < 300) {
+        ai.score++;
+        resetBall();
+    }
+}
+
+function resetBall() {
+    ball.x = 400;
+    ball.y = 250;
+    ball.vx = 0;
+    ball.vy = 0;
+}
+
+function collision(a) {
+    let dx = ball.x - a.x;
+    let dy = ball.y - a.y;
+    let dist = Math.sqrt(dx * dx + dy * dy);
+
+    if (dist < 15) {
+        ball.vx = dx * 0.3;
+        ball.vy = dy * 0.3;
+    }
+}
+
+function shoot() {
+    if (ball.owner !== "player") return;
+
+    ball.vx = (Math.random() * 4 + 4) * (shootCharge / 20);
+    ball.vy = (Math.random() - 0.5) * 4;
+
+    ball.owner = null;
+    shootCharge = 0;
+}
+
+document.addEventListener("keydown", e => {
+    if (e.code === "Space") shootCharge += 1;
+});
+
+document.addEventListener("keyup", e => {
+    if (e.code === "Space") shoot();
+});
+
+function update() {
+    movePlayer(player);
+    moveAI();
+
+    // player ball pickup
+    let d = Math.hypot(player.x - ball.x, player.y - ball.y);
+    if (d < 15) ball.owner = "player";
+
+    if (ball.owner === "player") {
+        ball.x = player.x;
+        ball.y = player.y;
+    }
+
+    collision(ai);
+    ballPhysics();
+
+    drawField();
+
+    drawCircle(player, "cyan");
+    drawCircle(ai, "red");
+    drawCircle(ball, "white", 6);
+
+    ctx.fillStyle = "white";
+    ctx.fillText("Player: " + player.score, 20, 20);
+    ctx.fillText("AI: " + ai.score, 700, 20);
+
+    requestAnimationFrame(update);
+}
+
+update();
+</script>
+
+</body>
+</html>
